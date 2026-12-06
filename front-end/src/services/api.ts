@@ -1,7 +1,9 @@
 import type { User, AuthResponse, UserLoginPayload, UserRegisterPayload, UpdateRolePayload } from '../types/user';
 import type { DutyTask, ShiftSwap, TaskStatus } from '../types/task';
 
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+).replace(/\/+$/, '');
 
 // Interfaces for Schedule Engine
 export interface Course {
@@ -35,6 +37,22 @@ const MOCK_USERS: User[] = [
     dept_id: 'SOD-2024-001',
     email: 'student@sod.edu',
     full_name: 'Momotaj Happy',
+    role: 'STUDENT',
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'mock-student-2',
+    dept_id: 'SOD-2024-002',
+    email: 'student2@sod.edu',
+    full_name: 'Ariana Rahman',
+    role: 'STUDENT',
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'mock-student-3',
+    dept_id: 'SOD-2024-003',
+    email: 'student3@sod.edu',
+    full_name: 'Tanvir Hasan',
     role: 'STUDENT',
     created_at: new Date().toISOString()
   },
@@ -997,8 +1015,7 @@ class ApiClient {
 export const api = new ApiClient();
 
 const SCHEDULE_API_URLS = [
-  'http://localhost:8000/api/v1/schedule/parse',
-  'http://localhost:8000/api/schedule/parse'
+  `${API_BASE_URL}/schedule/parse`,
 ];
 
 export async function parseScheduleApi(rawText: string): Promise<ScheduleResponse> {

@@ -160,6 +160,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
             Register account
           </button>
         </div>
+
+        {/* Demo Accounts Reference */}
+        <div className="mt-5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] space-y-1.5">
+          <div className="font-bold text-slate-700">
+            Demo Credentials (Password: <code className="font-mono text-indigo-700">Password123!</code>)
+          </div>
+          <div className="space-y-0.5 text-slate-600 font-mono">
+            <div><strong className="text-emerald-700">Admin (Dept Mgr):</strong> deptmgr@sod.edu</div>
+            <div><strong className="text-amber-700">Admin (Lab Mgr):</strong> labmgr@sod.edu</div>
+            <div><strong className="text-purple-700">Faculty:</strong> faculty@sod.edu</div>
+            <div><strong className="text-blue-700">Students:</strong> student@sod.edu, student2@sod.edu, student3@sod.edu</div>
+          </div>
+        </div>
       </div>
     </div>
   );

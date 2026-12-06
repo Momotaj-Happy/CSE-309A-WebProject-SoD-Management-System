@@ -6,8 +6,11 @@ sys.path.append(str(Path(__file__).resolve().parent))
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from api.seed import seed_database
 from api.routes import auth, users, tasks, swaps, export, billing
 from api.routes.schedule import router as schedule_router
+
+seed_database()
 
 app = FastAPI(
     title="Departmental SoD Management System API",
