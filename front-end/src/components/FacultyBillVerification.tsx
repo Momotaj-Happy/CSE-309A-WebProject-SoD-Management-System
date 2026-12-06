@@ -1,23 +1,45 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { BillAuditTrailCard } from './BillAuditTrailCard';
+import { FileCheck2, RefreshCw, CheckCircle2, XCircle, AlertCircle, Calendar } from 'lucide-react';
+
+const BASE_MONTHS = ['2026-06', '2026-07', '2026-08', '2026-09'];
 
 export const FacultyBillVerification: React.FC = () => {
+  const [monthFilter, setMonthFilter] = useState<string>('');
   const [pendingBills, setPendingBills] = useState<any[]>([]);
+  const [history, setHistory] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [availableMonths, setAvailableMonths] = useState<string[]>(BASE_MONTHS);
   const [loading, setLoading] = useState<boolean>(true);
   const [actionNotes, setActionNotes] = useState<{ [key: string]: string }>({});
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    fetchPending();
-  }, []);
+    fetchData(monthFilter);
+  }, [monthFilter]);
 
-  const fetchPending = async () => {
+  const fetchData = async (month: string = monthFilter) => {
     try {
       setLoading(true);
-      const data = await api.getPendingBills();
-      setPendingBills(data);
+      const mParam = month || undefined;
+      const [pendingData, historyData, auditData] = await Promise.all([
+        api.getPendingBills(mParam),
+        api.getBillHistory(mParam),
+        api.getBillAuditLog(mParam),
+      ]);
+      setPendingBills(pendingData);
+      setHistory(historyData);
+      setAuditLogs(auditData);
+      if (!month) {
+        const merged = new Set<string>(BASE_MONTHS);
+        for (const b of [...pendingData, ...historyData]) {
+          if (b.month_year) merged.add(b.month_year);
+        }
+        setAvailableMonths(Array.from(merged).sort());
+      }
     } catch (err: any) {
-      setFeedback(err.message || 'Failed to fetch pending bills');
+      setFeedback({ type: 'error', text: err.message || 'Failed to fetch billing data' });
     } finally {
       setLoading(false);
     }
@@ -27,10 +49,10 @@ export const FacultyBillVerification: React.FC = () => {
     try {
       const notes = actionNotes[billId] || 'Verified duty hours';
       await api.verifyBill(billId, notes);
-      setFeedback(`Bill #${billId.slice(0, 8)} successfully verified!`);
-      fetchPending();
+      setFeedback({ type: 'success', text: `Bill #${billId.slice(0, 12)} verified and sent to Manager!` });
+      fetchData(monthFilter);
     } catch (err: any) {
-      setFeedback(err.message || 'Verification failed');
+      setFeedback({ type: 'error', text: err.message || 'Verification failed' });
     }
   };
 
@@ -38,109 +60,180 @@ export const FacultyBillVerification: React.FC = () => {
     try {
       const notes = actionNotes[billId] || 'Returned for revision';
       await api.rejectBill(billId, notes);
-      setFeedback(`Bill #${billId.slice(0, 8)} returned to student.`);
-      fetchPending();
+      setFeedback({ type: 'success', text: `Bill #${billId.slice(0, 12)} returned to student.` });
+      fetchData(monthFilter);
     } catch (err: any) {
-      setFeedback(err.message || 'Rejection failed');
+      setFeedback({ type: 'error', text: err.message || 'Rejection failed' });
     }
   };
 
   return (
-    <div style={{ background: '#1e293b', borderRadius: '12px', padding: '24px', color: '#f8fafc', marginBottom: '24px', border: '1px solid #334155' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600, color: '#38bdf8' }}>
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <FileCheck2 className="w-5 h-5 text-indigo-600" />
             Faculty Bill Verification Pipeline
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '0.875rem', color: '#94a3b8' }}>
-            Review student duty hours and verify monthly bill submissions before department manager payout.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Verify submitted student duty hours or return bills for revision
           </p>
         </div>
-        <button
-          onClick={fetchPending}
-          style={{ padding: '8px 16px', background: '#334155', color: '#e2e8f0', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.875rem' }}
-        >
-          Refresh Pending
-        </button>
+
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-xs">
+            <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+            <select
+              aria-label="Filter bills by month"
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+              className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+            >
+              <option value="">All Months</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            onClick={() => fetchData(monthFilter)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold shadow-xs transition-all cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
+      {/* Feedback Banner */}
       {feedback && (
-        <div style={{ padding: '12px 16px', borderRadius: '8px', background: '#0284c71a', border: '1px solid #0284c7', color: '#38bdf8', marginBottom: '16px', fontSize: '0.875rem' }}>
-          {feedback}
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-700'
+          }`}
+        >
+          {feedback.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+          )}
+          <span>{feedback.text}</span>
         </div>
       )}
 
-      {loading ? (
-        <p style={{ color: '#94a3b8' }}>Loading pending bill submissions...</p>
-      ) : pendingBills.length === 0 ? (
-        <div style={{ padding: '24px', textAlign: 'center', background: '#0f172a', borderRadius: '8px', color: '#94a3b8' }}>
-          No pending student bills awaiting faculty verification.
+      {/* Pending Verification Queue */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+          <h3 className="text-sm font-bold text-slate-900">Pending Faculty Verification</h3>
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            {pendingBills.length} Pending
+          </span>
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {pendingBills.map((bill) => (
-            <div key={bill.bill_id} style={{ background: '#0f172a', borderRadius: '8px', padding: '16px', border: '1px solid #334155' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: '1rem', color: '#f1f5f9' }}>{bill.student_name}</h4>
-                  <span style={{ fontSize: '0.8125rem', color: '#94a3b8' }}>Month: {bill.month} {bill.year} | ID: {bill.student_id}</span>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 700, color: '#4ade80' }}>${bill.total_amount.toFixed(2)}</div>
-                  <span style={{ fontSize: '0.75rem', background: '#3b82f633', color: '#60a5fa', padding: '2px 8px', borderRadius: '12px' }}>{bill.status}</span>
-                </div>
-              </div>
 
-              {bill.items && bill.items.length > 0 && (
-                <table style={{ width: '100%', fontSize: '0.8125rem', color: '#cbd5e1', marginBottom: '12px', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid #334155', textAlign: 'left' }}>
-                      <th style={{ padding: '6px' }}>Duty Title</th>
-                      <th style={{ padding: '6px' }}>Date</th>
-                      <th style={{ padding: '6px' }}>Hours</th>
-                      <th style={{ padding: '6px' }}>Rate</th>
-                      <th style={{ padding: '6px', textAlign: 'right' }}>Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bill.items.map((item: any, idx: number) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid #1e293b' }}>
-                        <td style={{ padding: '6px' }}>{item.title}</td>
-                        <td style={{ padding: '6px' }}>{item.date}</td>
-                        <td style={{ padding: '6px' }}>{item.hours} hrs</td>
-                        <td style={{ padding: '6px' }}>${item.hourly_rate}/hr</td>
-                        <td style={{ padding: '6px', textAlign: 'right', color: '#4ade80' }}>${item.subtotal.toFixed(2)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+        {loading ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            <RefreshCw className="w-5 h-5 animate-spin mx-auto text-indigo-600 mb-2" />
+            Loading pending bill submissions...
+          </div>
+        ) : pendingBills.length === 0 ? (
+          <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+            No submitted student bills awaiting faculty verification.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {pendingBills.map((bill) => {
+              const periodLabel = bill.month_year || `${bill.month || ''} ${bill.year || ''}`.trim();
+              return (
+                <div
+                  key={bill.bill_id}
+                  className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4"
+                >
+                  <div className="flex items-start justify-between flex-wrap gap-3">
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">{bill.student_name}</h4>
+                      <span className="text-xs text-slate-500 font-mono">
+                        Period: {periodLabel} • ID: {bill.dept_id || bill.student_id}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-extrabold text-emerald-600">
+                        ${Number(bill.total_amount || 0).toFixed(2)}
+                      </div>
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        {bill.status}
+                      </span>
+                    </div>
+                  </div>
 
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                <input
-                  type="text"
-                  placeholder="Verification notes / feedback..."
-                  value={actionNotes[bill.bill_id] || ''}
-                  onChange={(e) => setActionNotes({ ...actionNotes, [bill.bill_id]: e.target.value })}
-                  style={{ flex: 1, padding: '8px 12px', background: '#1e293b', border: '1px solid #334155', borderRadius: '6px', color: '#f8fafc', fontSize: '0.875rem' }}
-                />
-                <button
-                  onClick={() => handleVerify(bill.bill_id)}
-                  style={{ padding: '8px 16px', background: '#16a34a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }}
-                >
-                  Verify Bill
-                </button>
-                <button
-                  onClick={() => handleReject(bill.bill_id)}
-                  style={{ padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }}
-                >
-                  Return / Reject
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+                  {bill.items && bill.items.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase border-b border-slate-200">
+                            <th className="p-3">Duty Title</th>
+                            <th className="p-3">Date</th>
+                            <th className="p-3">Hours</th>
+                            <th className="p-3">Rate</th>
+                            <th className="p-3 text-right">Subtotal</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-700">
+                          {bill.items.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              <td className="p-3 font-medium text-slate-900">{item.title}</td>
+                              <td className="p-3 font-mono">{item.scheduled_date || item.date}</td>
+                              <td className="p-3 font-mono">{item.hours} hrs</td>
+                              <td className="p-3 font-mono">${item.hourly_rate}/hr</td>
+                              <td className="p-3 text-right font-mono font-bold text-emerald-600">
+                                ${Number(item.subtotal || 0).toFixed(2)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    <input
+                      type="text"
+                      placeholder="Verification notes / feedback..."
+                      value={actionNotes[bill.bill_id] || ''}
+                      onChange={(e) => setActionNotes({ ...actionNotes, [bill.bill_id]: e.target.value })}
+                      className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleVerify(bill.bill_id)}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Verify Bill</span>
+                      </button>
+                      <button
+                        onClick={() => handleReject(bill.bill_id)}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-all cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Return / Reject</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Department Bill History & Audit Trail */}
+      <BillAuditTrailCard history={history} auditLogs={auditLogs} showStudentColumn={true} />
     </div>
   );
 };

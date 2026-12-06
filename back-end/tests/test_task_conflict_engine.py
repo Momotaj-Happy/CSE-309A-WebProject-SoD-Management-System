@@ -85,3 +85,86 @@ def test_get_and_delete_task():
 
     res_del = client.delete(f"/api/v1/tasks/{target_id}", headers=headers)
     assert res_del.status_code == 204
+
+
+def test_student_update_task_status_and_authorization():
+    student_headers = get_auth_headers("student@sod.edu")
+    faculty_headers = get_auth_headers("faculty@sod.edu")
+
+    me_res = client.get("/api/v1/users/me", headers=student_headers)
+    assert me_res.status_code == 200
+    student_id = me_res.json()["id"]
+
+    # Create a task assigned to the authenticated student
+    create_res = client.post(
+        "/api/v1/tasks",
+        json={
+            "title": "Lab Equipment Check",
+            "task_type": "LAB",
+            "location": "Lab 101",
+            "scheduled_date": "2026-07-28",
+            "start_time": "16:30",
+            "end_time": "17:30",
+            "hourly_rate": 18.0,
+            "student_id": student_id,
+            "assigned_by": "Dr. Zaid Fahad"
+        },
+        headers=faculty_headers,
+    )
+    assert create_res.status_code == 201, create_res.text
+    task_id = create_res.json()["id"]
+
+    # Student can start duty (IN_PROGRESS)
+    start_res = client.patch(
+        f"/api/v1/tasks/{task_id}/status",
+        json={"status": "IN_PROGRESS", "log_notes": "Checked oscilloscopes"},
+        headers=student_headers,
+    )
+    assert start_res.status_code == 200
+    assert start_res.json()["status"] == "IN_PROGRESS"
+    assert start_res.json()["log_notes"] == "Checked oscilloscopes"
+
+    # Student can mark completed (COMPLETED)
+    done_res = client.patch(
+        f"/api/v1/tasks/{task_id}/status",
+        json={"status": "COMPLETED", "log_notes": "All equipment calibrated"},
+        headers=student_headers,
+    )
+    assert done_res.status_code == 200
+    assert done_res.json()["status"] == "COMPLETED"
+    assert done_res.json()["log_notes"] == "All equipment calibrated"
+
+    # Student cannot cancel a task directly
+    cancel_res = client.patch(
+        f"/api/v1/tasks/{task_id}/status",
+        json={"status": "CANCELLED"},
+        headers=student_headers,
+    )
+    assert cancel_res.status_code == 403
+
+    # Create a task assigned to a different student
+    other_task_res = client.post(
+        "/api/v1/tasks",
+        json={
+            "title": "Other Student Duty",
+            "task_type": "LAB",
+            "location": "Lab 102",
+            "scheduled_date": "2026-07-28",
+            "start_time": "18:00",
+            "end_time": "19:00",
+            "hourly_rate": 18.0,
+            "student_id": "other-student-id",
+            "assigned_by": "Dr. Zaid Fahad"
+        },
+        headers=faculty_headers,
+    )
+    assert other_task_res.status_code == 201
+    other_task_id = other_task_res.json()["id"]
+
+    # Student cannot update someone else's task
+    forbidden_res = client.patch(
+        f"/api/v1/tasks/{other_task_id}/status",
+        json={"status": "COMPLETED"},
+        headers=student_headers,
+    )
+    assert forbidden_res.status_code == 403

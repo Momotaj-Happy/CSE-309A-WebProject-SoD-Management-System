@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import type { Course, UnavailableSlot } from '../services/api';
-import { Calendar, Clock, PlusCircle, Trash2, Ban } from 'lucide-react';
+import { Calendar, PlusCircle, Trash2, Plus } from 'lucide-react';
 import { UnavailableSlotModal } from './UnavailableSlotModal';
+import {
+  CALENDAR_DAYS,
+  CALENDAR_HOURS,
+  getCourseDays,
+  slotsOverlap,
+} from '../utils/calendarHelpers';
 
 interface ScheduleWeeklyGridProps {
   courses: Course[];
@@ -12,49 +18,41 @@ interface ScheduleWeeklyGridProps {
   isReadOnly?: boolean;
 }
 
-const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-const DAY_LABELS: Record<string, string> = {
-  MON: 'Monday',
-  TUE: 'Tuesday',
-  WED: 'Wednesday',
-  THU: 'Thursday',
-  FRI: 'Friday',
-  SAT: 'Saturday',
-  SUN: 'Sunday'
-};
-
-const DAY_CODE_MAP: Record<string, string[]> = {
-  MON: ['MON', 'M'],
-  TUE: ['TUE', 'T'],
-  WED: ['WED', 'W'],
-  THU: ['THU', 'R'],
-  FRI: ['FRI', 'F'],
-  SAT: ['SAT', 'A'],
-  SUN: ['SUN', 'S']
-};
-
 export const ScheduleWeeklyGrid: React.FC<ScheduleWeeklyGridProps> = ({
   courses,
   unavailableSlots,
   onRefresh,
   onDeleteSlot,
   onDeleteCourse,
-  isReadOnly = false
+  isReadOnly = false,
 }) => {
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [modalSlot, setModalSlot] = useState<{
+    day: string;
+    startTime: string;
+    endTime: string;
+  } | null>(null);
 
-  // Helper to check if course belongs to day
-  const getCoursesForDay = (day: string) => {
-    const validCodes = DAY_CODE_MAP[day] || [day];
-    return courses.filter((c) => {
-      const d = c.days.toUpperCase();
-      return validCodes.some((code) => d.includes(code));
-    });
+  const openModalForSlot = (day: string, hour?: number) => {
+    const startH = hour !== undefined ? `${String(hour).padStart(2, '0')}:00` : '10:00';
+    const endH = hour !== undefined ? `${String(hour + 1).padStart(2, '0')}:00` : '12:00';
+    setModalSlot({ day, startTime: startH, endTime: endH });
   };
 
-  // Helper to check if unavailable slot belongs to day
-  const getSlotsForDay = (day: string) => {
-    return unavailableSlots.filter((s) => s.day.toUpperCase() === day);
+  const getSlotItems = (day: string, hour: number) => {
+    const dayCourses = courses.filter((c) => {
+      if (!getCourseDays(c.days).includes(day)) return false;
+      if (!c.time.includes('-')) return false;
+      const [cs, ce] = c.time.split('-');
+      return slotsOverlap(hour, cs, ce);
+    });
+
+    const daySlots = unavailableSlots.filter(
+      (s) =>
+        s.day.toUpperCase().trim() === day &&
+        slotsOverlap(hour, s.start_time, s.end_time)
+    );
+
+    return { dayCourses, daySlots };
   };
 
   return (
@@ -67,111 +65,149 @@ export const ScheduleWeeklyGrid: React.FC<ScheduleWeeklyGridProps> = ({
             Weekly Academic & Availability Grid
           </h3>
           <p className="text-[11px] text-slate-500">
-            View course timetable slots and custom marked unavailable windows
+            Hourly view of your enrolled classes and unavailable windows
+            {!isReadOnly ? ' — click any open slot to mark unavailable' : ''}
           </p>
         </div>
 
-        {!isReadOnly && (
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer self-start sm:self-auto"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>Mark Unavailable Slot</span>
-          </button>
-        )}
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-3 text-[11px] text-slate-600">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span>
+              Class
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>
+              Unavailable
+            </span>
+          </div>
+
+          {!isReadOnly && (
+            <button
+              onClick={() => openModalForSlot('MON')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Mark Unavailable Slot</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* 7-Day Column Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-7 gap-3">
-        {DAYS.map((day) => {
-          const dayCourses = getCoursesForDay(day);
-          const daySlots = getSlotsForDay(day);
-          const isEmpty = dayCourses.length === 0 && daySlots.length === 0;
-
-          return (
-            <div
-              key={day}
-              className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col min-h-[160px]"
-            >
-              {/* Day Header */}
-              <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
-                <span className="text-xs font-bold text-slate-900">{day}</span>
-                <span className="text-[10px] text-slate-500 font-medium">{DAY_LABELS[day]}</span>
-              </div>
-
-              {/* Items Container */}
-              <div className="space-y-2 flex-1">
-                {/* Course Items */}
-                {dayCourses.map((c) => (
-                  <div
-                    key={`${c.id}-${day}`}
-                    className="bg-indigo-50/90 border border-indigo-200 rounded-xl p-2 text-xs shadow-2xs relative group"
+      {/* Hourly 7-Day Grid */}
+      <div className="border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] border-collapse text-left">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200">
+                <th className="w-20 p-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider border-r border-slate-200">
+                  Time
+                </th>
+                {CALENDAR_DAYS.map((day) => (
+                  <th
+                    key={day}
+                    className="p-3 text-xs font-bold text-slate-800 text-center border-r border-slate-200 last:border-r-0"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="font-bold text-indigo-900 text-[11px] leading-tight">{c.id}</div>
-                      {!isReadOnly && onDeleteCourse && (
-                        <button
-                          onClick={() => onDeleteCourse(c.id)}
-                          className="text-indigo-400 hover:text-indigo-700 cursor-pointer p-0.5"
-                          title="Remove course from schedule"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="text-[10px] font-medium text-indigo-700 truncate">{c.name}</div>
-                    <div className="text-[10px] text-indigo-600 font-mono flex items-center gap-1 mt-1">
-                      <Clock className="w-3 h-3 text-indigo-400" /> {c.time}
-                    </div>
-                    <div className="text-[9px] text-indigo-500 mt-0.5">Room: {c.room} (Sec {c.section})</div>
-                  </div>
+                    {day}
+                  </th>
                 ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {CALENDAR_HOURS.map((hour) => {
+                const hourLabel = `${String(hour).padStart(2, '0')}:00`;
+                return (
+                  <tr key={hour} className="divide-x divide-slate-100">
+                    <td className="p-2.5 text-[11px] font-mono font-semibold text-slate-500 bg-slate-50/70 align-top">
+                      {hourLabel}
+                    </td>
+                    {CALENDAR_DAYS.map((day) => {
+                      const { dayCourses, daySlots } = getSlotItems(day, hour);
+                      const isEmpty = dayCourses.length === 0 && daySlots.length === 0;
 
-                {/* Custom Unavailable Slots */}
-                {daySlots.map((s) => (
-                  <div
-                    key={s.id}
-                    className="bg-rose-50 border border-rose-200 rounded-xl p-2 text-xs relative group"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-rose-900 text-[10px] flex items-center gap-1">
-                        <Ban className="w-3 h-3 text-rose-500" /> Unavailable
-                      </span>
-                      {!isReadOnly && onDeleteSlot && (
-                        <button
-                          onClick={() => onDeleteSlot(s.id)}
-                          className="text-rose-400 hover:text-rose-700 cursor-pointer p-0.5"
-                          title="Delete slot"
+                      return (
+                        <td
+                          key={`${day}-${hour}`}
+                          onClick={() => {
+                            if (!isReadOnly) openModalForSlot(day, hour);
+                          }}
+                          className={`p-1.5 align-top h-14 transition-colors group ${
+                            !isReadOnly ? 'hover:bg-rose-50/40 cursor-pointer' : ''
+                          }`}
                         >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-rose-700 font-mono mt-0.5">
-                      {s.start_time} - {s.end_time}
-                    </div>
-                    {s.note && <div className="text-[9px] text-rose-600 italic mt-0.5">{s.note}</div>}
-                  </div>
-                ))}
+                          <div className="space-y-1">
+                            {dayCourses.map((c) => (
+                              <div
+                                key={`${c.id}-${day}-${hour}`}
+                                onClick={(e) => e.stopPropagation()}
+                                title={`${c.id}: ${c.name} (${c.time}, Room ${c.room})`}
+                                className="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[10px] font-semibold text-indigo-800"
+                              >
+                                <span className="truncate">
+                                  {c.id} • {c.room}
+                                </span>
+                                {!isReadOnly && onDeleteCourse && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteCourse(c.id)}
+                                    className="text-indigo-400 hover:text-indigo-700 cursor-pointer flex-shrink-0"
+                                    title="Remove course from schedule"
+                                    aria-label={`Remove ${c.id}`}
+                                  >
+                                    <Trash2 className="w-2.5 h-2.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
 
-                {isEmpty && (
-                  <div className="h-full flex items-center justify-center text-[10px] text-slate-400 font-medium py-4">
-                    Free Day
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
+                            {daySlots.map((s) => (
+                              <div
+                                key={`${s.id}-${hour}`}
+                                onClick={(e) => e.stopPropagation()}
+                                title={`${s.note} (${s.start_time} - ${s.end_time})`}
+                                className="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[10px] font-semibold text-rose-800"
+                              >
+                                <span className="truncate">{s.note || 'Unavailable'}</span>
+                                {!isReadOnly && onDeleteSlot && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteSlot(s.id)}
+                                    className="text-rose-400 hover:text-rose-700 cursor-pointer flex-shrink-0"
+                                    title="Delete unavailable slot"
+                                    aria-label="Delete unavailable slot"
+                                  >
+                                    <Trash2 className="w-2.5 h-2.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+
+                            {isEmpty && !isReadOnly && (
+                              <div className="opacity-0 group-hover:opacity-100 flex items-center justify-center text-[10px] font-semibold text-rose-600 py-2 transition-opacity">
+                                <Plus className="w-3 h-3 mr-0.5" /> Block
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Add Unavailable Slot Modal */}
-      {showAddModal && (
+      {modalSlot && (
         <UnavailableSlotModal
-          onClose={() => setShowAddModal(false)}
+          initialDay={modalSlot.day}
+          initialStartTime={modalSlot.startTime}
+          initialEndTime={modalSlot.endTime}
+          onClose={() => setModalSlot(null)}
           onSuccess={() => {
-            setShowAddModal(false);
+            setModalSlot(null);
             onRefresh();
           }}
         />

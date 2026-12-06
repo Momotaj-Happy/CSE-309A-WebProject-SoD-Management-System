@@ -8,26 +8,26 @@ interface BillingPageProps {
 
 export const BillingPage: React.FC<BillingPageProps> = ({ onBack }) => {
   return (
-    <div className="space-y-6 max-w-6xl mx-auto px-4 py-6">
-      {/* Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-white flex items-center justify-between flex-wrap gap-4">
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <DollarSign className="w-6 h-6 text-emerald-400" />
-            <h1 className="text-xl font-bold">Monthly Duty Billing & Stipend Portal</h1>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Review completed duty task receipts, verify calculated stipend amounts, and submit your monthly bill.
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <DollarSign className="w-5 h-5 text-emerald-600" />
+            Monthly Duty Billing & Stipend Portal
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Review completed duty task receipts, verify calculated stipend amounts, and submit your monthly bill
           </p>
         </div>
 
         {onBack && (
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs transition-all cursor-pointer self-start sm:self-auto"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Dashboard</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to My Duties</span>
           </button>
         )}
       </div>

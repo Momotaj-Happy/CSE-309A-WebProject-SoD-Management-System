@@ -156,6 +156,139 @@ let MOCK_SAVED_SCHEDULE: ScheduleResponse = {
   ]
 };
 
+const MOCK_BILLS: any[] = [
+  {
+    bill_id: 'bill-2026-07-mock1',
+    student_id: 'mock-1',
+    student_name: 'Momotaj Happy',
+    dept_id: 'SOD-2024-001',
+    month_year: '2026-07',
+    total_hours: 6.0,
+    total_amount: 120.0,
+    status: 'DRAFT',
+    items: [
+      {
+        task_id: 'task-3',
+        title: 'Quantum Research Data Analysis',
+        scheduled_date: '2026-07-26',
+        hours: 3.0,
+        hourly_rate: 22.0,
+        subtotal: 66.0
+      },
+      {
+        task_id: 'task-demo-completed',
+        title: 'Physics 101 Lab Assistant Duty',
+        scheduled_date: '2026-07-20',
+        hours: 3.0,
+        hourly_rate: 18.0,
+        subtotal: 54.0
+      }
+    ],
+    submitted_at: null,
+    verified_at: null,
+    approved_at: null,
+    rejection_reason: null,
+    notes: null
+  },
+  {
+    bill_id: 'bill-2026-06-mock1',
+    student_id: 'mock-1',
+    student_name: 'Momotaj Happy',
+    dept_id: 'SOD-2024-001',
+    month_year: '2026-06',
+    total_hours: 5.0,
+    total_amount: 95.0,
+    status: 'APPROVED',
+    items: [
+      {
+        task_id: 'task-june-1',
+        title: 'Optics Lab Calibration',
+        scheduled_date: '2026-06-14',
+        hours: 2.0,
+        hourly_rate: 20.0,
+        subtotal: 40.0
+      },
+      {
+        task_id: 'task-june-2',
+        title: 'Physics Final Exam Invigilation',
+        scheduled_date: '2026-06-22',
+        hours: 3.0,
+        hourly_rate: 18.33,
+        subtotal: 55.0
+      }
+    ],
+    submitted_at: '2026-06-28T10:00:00Z',
+    verified_at: '2026-06-29T11:30:00Z',
+    approved_at: '2026-06-30T15:00:00Z',
+    rejection_reason: null,
+    notes: 'Approved for June stipend payout.'
+  }
+];
+
+const MOCK_BILL_AUDIT_LOGS: any[] = [
+  {
+    id: 'bill-audit-seed-3',
+    bill_id: 'bill-2026-06-mock1',
+    student_id: 'mock-1',
+    student_name: 'Momotaj Happy',
+    month_year: '2026-06',
+    action: 'APPROVED',
+    performed_by: 'Prof. Charles Xavier',
+    role: 'DEPT_MGR',
+    amount: 95.0,
+    notes: 'Approved for June stipend payout.',
+    timestamp: '2026-06-30T15:00:00Z'
+  },
+  {
+    id: 'bill-audit-seed-2',
+    bill_id: 'bill-2026-06-mock1',
+    student_id: 'mock-1',
+    student_name: 'Momotaj Happy',
+    month_year: '2026-06',
+    action: 'VERIFIED',
+    performed_by: 'Dr. Zaid Fahad',
+    role: 'FACULTY',
+    amount: 95.0,
+    notes: 'Verified lab & exam hours.',
+    timestamp: '2026-06-29T11:30:00Z'
+  },
+  {
+    id: 'bill-audit-seed-1',
+    bill_id: 'bill-2026-06-mock1',
+    student_id: 'mock-1',
+    student_name: 'Momotaj Happy',
+    month_year: '2026-06',
+    action: 'SUBMITTED',
+    performed_by: 'Momotaj Happy',
+    role: 'STUDENT',
+    amount: 95.0,
+    notes: 'Submitted June 2026 duty hours.',
+    timestamp: '2026-06-28T10:00:00Z'
+  }
+];
+
+function recordMockBillAudit(
+  bill: any,
+  action: string,
+  performedBy: string,
+  role: string,
+  notes?: string
+) {
+  MOCK_BILL_AUDIT_LOGS.unshift({
+    id: `bill-audit-${Date.now()}`,
+    bill_id: bill.bill_id,
+    student_id: bill.student_id,
+    student_name: bill.student_name,
+    month_year: bill.month_year,
+    action,
+    performed_by: performedBy,
+    role,
+    amount: bill.total_amount,
+    notes: notes || `${action} action recorded.`,
+    timestamp: new Date().toISOString()
+  });
+}
+
 class ApiClient {
   private getToken(): string | null {
     return localStorage.getItem('sod_auth_token');
@@ -447,9 +580,13 @@ class ApiClient {
         headers: this.getHeaders(),
         body: JSON.stringify(payload)
       });
-      if (!response.ok) throw new Error('Failed to create task');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to create task' }));
+        throw new Error(errData.detail || 'Failed to create task');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
       const newTask: DutyTask = {
         id: `task-${Date.now()}`,
         title: payload.title,
@@ -496,9 +633,15 @@ class ApiClient {
         headers: this.getHeaders(),
         body: JSON.stringify({ task_id: taskId, reason })
       });
-      if (!response.ok) throw new Error('Failed to create shift swap');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to create shift swap' }));
+        throw new Error(errData.detail || 'Failed to create shift swap');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const task = MOCK_TASKS.find((t) => t.id === taskId);
+      if (task) task.status = 'SWAPPED';
       const newSwap: ShiftSwap = {
         swap_id: `swap-${Date.now()}`,
         task_id: taskId,
@@ -512,6 +655,38 @@ class ApiClient {
       MOCK_SWAPS.push(newSwap);
       return newSwap;
     }
+  }
+
+  async downloadDutyReportCsv(status?: string, taskType?: string): Promise<void> {
+    let csvText = '';
+    try {
+      const params = new URLSearchParams();
+      if (status) params.append('status', status);
+      if (taskType) params.append('task_type', taskType);
+      const url = `${API_BASE_URL}/export/report/csv${params.toString() ? `?${params.toString()}` : ''}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: this.getHeaders()
+      });
+      if (!response.ok) throw new Error('Failed to download CSV report');
+      csvText = await response.text();
+    } catch {
+      const headers = ['Task ID', 'Title', 'Type', 'Location', 'Scheduled Date', 'Start Time', 'End Time', 'Hourly Rate ($)', 'Student ID', 'Assigned By', 'Status'];
+      const rows = MOCK_TASKS.map((t) =>
+        [t.id, `"${t.title}"`, t.task_type, `"${t.location}"`, t.scheduled_date, t.start_time, t.end_time, t.hourly_rate, t.student_id || '', `"${t.assigned_by}"`, t.status].join(',')
+      );
+      csvText = [headers.join(','), ...rows].join('\n');
+    }
+
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const downloadUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = 'sod_duty_report.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
   }
 
   async listSwaps(): Promise<ShiftSwap[]> {
@@ -590,40 +765,25 @@ class ApiClient {
         method: 'GET',
         headers: this.getHeaders()
       });
-      if (!response.ok) throw new Error('Failed to fetch current bill');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to fetch current bill' }));
+        throw new Error(errData.detail || 'Failed to fetch current bill');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const existing = MOCK_BILLS.find((b) => b.month_year === monthYear);
+      if (existing) return { ...existing, items: [...existing.items] };
       return {
         bill_id: `bill-${monthYear}-mock1`,
         student_id: 'mock-1',
         student_name: 'Momotaj Happy',
         dept_id: 'SOD-2024-001',
         month_year: monthYear,
-        month: 'July',
-        year: 2026,
-        total_hours: 6.0,
-        total_amount: 120.0,
+        total_hours: 0,
+        total_amount: 0,
         status: 'DRAFT',
-        items: [
-          {
-            task_id: 'task-3',
-            title: 'Quantum Research Data Analysis',
-            scheduled_date: '2026-07-26',
-            date: '2026-07-26',
-            hours: 3.0,
-            hourly_rate: 22.0,
-            subtotal: 66.0
-          },
-          {
-            task_id: 'task-demo-completed',
-            title: 'Physics 101 Lab Assistant Duty',
-            scheduled_date: '2026-07-20',
-            date: '2026-07-20',
-            hours: 3.0,
-            hourly_rate: 18.0,
-            subtotal: 54.0
-          }
-        ],
+        items: [],
         submitted_at: null,
         verified_at: null,
         approved_at: null
@@ -631,29 +791,57 @@ class ApiClient {
     }
   }
 
-  async submitBill(monthYear: string = '2026-07', notes?: string): Promise<any> {
+  async submitBill(
+    monthYear: string = '2026-07',
+    notes?: string,
+    hourOverrides?: Record<string, number>
+  ): Promise<any> {
     try {
       const response = await fetch(`${API_BASE_URL}/bills/submit`, {
         method: 'POST',
         headers: this.getHeaders(),
-        body: JSON.stringify({ month_year: monthYear, notes })
+        body: JSON.stringify({
+          month_year: monthYear,
+          notes,
+          hour_overrides: hourOverrides
+        })
       });
-      if (!response.ok) throw new Error('Failed to submit bill');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to submit bill' }));
+        throw new Error(errData.detail || 'Failed to submit bill');
+      }
       return await response.json();
     } catch (err: any) {
-      return {
-        bill_id: `bill-${monthYear}-mock1`,
-        student_id: 'mock-1',
-        student_name: 'Momotaj Happy',
-        dept_id: 'SOD-2024-001',
-        month_year: monthYear,
-        total_hours: 6.0,
-        total_amount: 120.0,
-        status: 'SUBMITTED',
-        items: [],
-        submitted_at: new Date().toISOString(),
-        notes
-      };
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const target = MOCK_BILLS.find((b) => b.month_year === monthYear);
+      if (!target || !target.items || target.items.length === 0) {
+        throw new Error('Cannot submit an empty bill with no completed duties for this month.');
+      }
+      if (hourOverrides) {
+        let totalHrs = 0;
+        let totalAmt = 0;
+        target.items = target.items.map((item: any) => {
+          const hrs = hourOverrides[item.task_id] > 0 ? hourOverrides[item.task_id] : item.hours;
+          const subtotal = Math.round(hrs * item.hourly_rate * 100) / 100;
+          totalHrs += hrs;
+          totalAmt += subtotal;
+          return { ...item, hours: hrs, subtotal };
+        });
+        target.total_hours = Math.round(totalHrs * 100) / 100;
+        target.total_amount = Math.round(totalAmt * 100) / 100;
+      }
+      target.status = 'SUBMITTED';
+      target.submitted_at = new Date().toISOString();
+      target.rejection_reason = null;
+      if (notes && notes.trim()) target.notes = notes.trim();
+      recordMockBillAudit(
+        target,
+        'SUBMITTED',
+        target.student_name,
+        'STUDENT',
+        notes?.trim() || 'Monthly duty bill submitted.'
+      );
+      return { ...target, items: [...target.items] };
     }
   }
 
@@ -665,43 +853,65 @@ class ApiClient {
       });
       if (!response.ok) throw new Error('Failed to fetch bill history');
       return await response.json();
-    } catch (err: any) {
-      return [];
+    } catch {
+      return MOCK_BILLS.filter((b) => b.student_id === studentId || studentId === 'mock-1');
     }
   }
 
-  async getPendingBills(): Promise<any[]> {
+  async getBillHistory(monthYear?: string, status?: string): Promise<any[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/bills/pending`, {
+      const params = new URLSearchParams();
+      if (monthYear) params.append('month_year', monthYear);
+      if (status) params.append('status', status);
+      const url = `${API_BASE_URL}/bills/history${params.toString() ? `?${params.toString()}` : ''}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: this.getHeaders()
+      });
+      if (!response.ok) throw new Error('Failed to fetch bill history');
+      return await response.json();
+    } catch {
+      return MOCK_BILLS.filter((b) => {
+        if (monthYear && b.month_year !== monthYear) return false;
+        if (status && b.status !== status) return false;
+        return true;
+      });
+    }
+  }
+
+  async getBillAuditLog(monthYear?: string): Promise<any[]> {
+    try {
+      const params = new URLSearchParams();
+      if (monthYear) params.append('month_year', monthYear);
+      const url = `${API_BASE_URL}/bills/audit-log${params.toString() ? `?${params.toString()}` : ''}`;
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: this.getHeaders()
+      });
+      if (!response.ok) throw new Error('Failed to fetch bill audit log');
+      return await response.json();
+    } catch {
+      return MOCK_BILL_AUDIT_LOGS.filter((e) => !monthYear || e.month_year === monthYear);
+    }
+  }
+
+  async getPendingBills(monthYear?: string): Promise<any[]> {
+    try {
+      const params = new URLSearchParams();
+      if (monthYear) params.append('month_year', monthYear);
+      const url = `${API_BASE_URL}/bills/pending${params.toString() ? `?${params.toString()}` : ''}`;
+      const response = await fetch(url, {
         method: 'GET',
         headers: this.getHeaders()
       });
       if (!response.ok) throw new Error('Failed to fetch pending bills');
       return await response.json();
-    } catch (err: any) {
-      return [
-        {
-          bill_id: 'bill-mock-1',
-          student_id: 'mock-1',
-          student_name: 'Momotaj Happy',
-          month: 'July',
-          year: 2026,
-          total_hours: 3.0,
-          total_amount: 66.0,
-          status: 'SUBMITTED',
-          items: [
-            {
-              task_id: 'task-3',
-              title: 'Quantum Research Data Analysis',
-              date: '2026-07-26',
-              hours: 3.0,
-              hourly_rate: 22.0,
-              subtotal: 66.0
-            }
-          ],
-          notes: 'Submitted for faculty review.'
-        }
-      ];
+    } catch {
+      return MOCK_BILLS.filter(
+        (b) =>
+          (b.status === 'SUBMITTED' || b.status === 'VERIFIED') &&
+          (!monthYear || b.month_year === monthYear)
+      );
     }
   }
 
@@ -712,9 +922,21 @@ class ApiClient {
         headers: this.getHeaders(),
         body: JSON.stringify({ action: 'VERIFY', notes })
       });
-      if (!response.ok) throw new Error('Failed to verify bill');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to verify bill' }));
+        throw new Error(errData.detail || 'Failed to verify bill');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const target = MOCK_BILLS.find((b) => b.bill_id === billId);
+      if (target) {
+        target.status = 'VERIFIED';
+        target.verified_at = new Date().toISOString();
+        if (notes) target.notes = notes;
+        recordMockBillAudit(target, 'VERIFIED', 'Dr. Zaid Fahad', 'FACULTY', notes);
+        return { ...target };
+      }
       return { bill_id: billId, status: 'VERIFIED', notes };
     }
   }
@@ -726,9 +948,21 @@ class ApiClient {
         headers: this.getHeaders(),
         body: JSON.stringify({ action: 'APPROVE', notes })
       });
-      if (!response.ok) throw new Error('Failed to approve bill');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to approve bill' }));
+        throw new Error(errData.detail || 'Failed to approve bill');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const target = MOCK_BILLS.find((b) => b.bill_id === billId);
+      if (target) {
+        target.status = 'APPROVED';
+        target.approved_at = new Date().toISOString();
+        if (notes) target.notes = notes;
+        recordMockBillAudit(target, 'APPROVED', 'Prof. Charles Xavier', 'DEPT_MGR', notes);
+        return { ...target };
+      }
       return { bill_id: billId, status: 'APPROVED', notes };
     }
   }
@@ -740,9 +974,21 @@ class ApiClient {
         headers: this.getHeaders(),
         body: JSON.stringify({ action: 'REJECT', notes })
       });
-      if (!response.ok) throw new Error('Failed to reject bill');
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ detail: 'Failed to reject bill' }));
+        throw new Error(errData.detail || 'Failed to reject bill');
+      }
       return await response.json();
     } catch (err: any) {
+      if (err.message && !err.message.includes('fetch')) throw err;
+      const target = MOCK_BILLS.find((b) => b.bill_id === billId);
+      if (target) {
+        target.status = 'REJECTED';
+        target.notes = notes || 'Returned for revision.';
+        target.rejection_reason = target.notes;
+        recordMockBillAudit(target, 'REJECTED', 'Reviewer', 'FACULTY', target.notes);
+        return { ...target };
+      }
       return { bill_id: billId, status: 'REJECTED', notes };
     }
   }

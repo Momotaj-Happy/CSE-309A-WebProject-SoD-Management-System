@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import type { User } from '../types/user';
 import type { DutyTask, TaskType } from '../types/task';
-import { PlusCircle, MapPin, UserCheck, CheckCircle2, Users } from 'lucide-react';
+import { PlusCircle, MapPin, UserCheck, CheckCircle2, Users, Download } from 'lucide-react';
 
 export const FacultyTaskAssignment: React.FC = () => {
   const { user } = useAuth();
@@ -85,13 +85,23 @@ export const FacultyTaskAssignment: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-all cursor-pointer"
-        >
-          <PlusCircle className="w-4 h-4" />
-          Assign New Duty Task
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => api.downloadDutyReportCsv()}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-xs transition-all cursor-pointer"
+          >
+            <Download className="w-4 h-4 text-indigo-600" />
+            Export Duty CSV
+          </button>
+
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs transition-all cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            Assign New Duty Task
+          </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}
@@ -256,31 +266,49 @@ export const FacultyTaskAssignment: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
-              {assignedTasks.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="p-4 font-semibold text-slate-900">{t.title}</td>
-                  <td className="p-4">
-                    <span className="font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
-                      Momotaj Happy (SOD-2024-001)
-                    </span>
-                  </td>
-                  <td className="p-4 text-slate-700 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" /> {t.location}
-                  </td>
-                  <td className="p-4 font-mono text-slate-700">
-                    <div>Date: {t.scheduled_date}</div>
-                    <div className="text-[11px] text-slate-500">Time: {t.start_time} - {t.end_time}</div>
-                  </td>
-                  <td className="p-4 text-slate-600">{t.assigned_by}</td>
-                  <td className="p-4">
-                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                      t.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
-                    }`}>
-                      {t.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {assignedTasks.map((t) => {
+                const assignedStudent = students.find((s) => s.id === t.student_id);
+                const studentLabel = assignedStudent
+                  ? `${assignedStudent.full_name} (${assignedStudent.dept_id})`
+                  : t.student_id === 'mock-1'
+                  ? 'Momotaj Happy (SOD-2024-001)'
+                  : t.student_id || 'Unassigned';
+
+                const statusClass =
+                  t.status === 'COMPLETED'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : t.status === 'IN_PROGRESS'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : t.status === 'SWAPPED'
+                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                    : t.status === 'CANCELLED'
+                    ? 'bg-slate-100 text-slate-600 border-slate-200'
+                    : 'bg-blue-50 text-blue-700 border-blue-200';
+
+                return (
+                  <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="p-4 font-semibold text-slate-900">{t.title}</td>
+                    <td className="p-4">
+                      <span className="font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
+                        {studentLabel}
+                      </span>
+                    </td>
+                    <td className="p-4 text-slate-700 flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" /> {t.location}
+                    </td>
+                    <td className="p-4 font-mono text-slate-700">
+                      <div>Date: {t.scheduled_date}</div>
+                      <div className="text-[11px] text-slate-500">Time: {t.start_time} - {t.end_time}</div>
+                    </td>
+                    <td className="p-4 text-slate-600">{t.assigned_by}</td>
+                    <td className="p-4">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${statusClass}`}>
+                        {t.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
