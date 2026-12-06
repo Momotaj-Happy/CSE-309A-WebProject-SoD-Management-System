@@ -1,52 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
-import type { Course, UnavailableSlot } from '../services/api';
 import { Shield, Mail, Hash, Calendar, CheckCircle2, UserCheck, Key, Clock } from 'lucide-react';
-import { ScheduleWeeklyGrid } from './ScheduleWeeklyGrid';
 
 export const UserProfileCard: React.FC = () => {
   const { user } = useAuth();
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [unavailableSlots, setUnavailableSlots] = useState<UnavailableSlot[]>([]);
-  const [loadingSchedule, setLoadingSchedule] = useState(true);
-
-  const fetchSchedule = async () => {
-    setLoadingSchedule(true);
-    try {
-      const res = await api.getSchedule();
-      setCourses(res.courses || []);
-      setUnavailableSlots(res.unavailable_slots || []);
-    } catch (err) {
-      console.error('Error loading schedule:', err);
-    } finally {
-      setLoadingSchedule(false);
-    }
-  };
-
-  useEffect(() => {
-    if (user) {
-      fetchSchedule();
-    }
-  }, [user]);
-
-  const handleDeleteSlot = async (slotId: string) => {
-    try {
-      await api.deleteUnavailableSlot(slotId);
-      fetchSchedule();
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete slot');
-    }
-  };
-
-  const handleDeleteCourse = async (courseId: string) => {
-    try {
-      await api.deleteCourse(courseId);
-      fetchSchedule();
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete course');
-    }
-  };
 
   if (!user) return null;
 
@@ -55,24 +12,27 @@ export const UserProfileCard: React.FC = () => {
       case 'STUDENT':
         return [
           'IRAS Raw Schedule Parser (FR-PARSER-01)',
-          'Personal Duty View (FR-TASK-02)',
+          'Personal Duty View & Status Updates (FR-TASK-02)',
           'Shift Swap Broadcasting (FR-PROXY-01)',
           'Monthly Duty Bill Submission (FR-BILL-01)'
         ];
       case 'FACULTY':
         return [
+          'Global Availability & Duty Calendar (FR-TASK-01)',
           'Assign Student Tasks & Duties (FR-TASK-03)',
           'Verify Student Duty Hours (FR-BILL-02)',
           'Review Task Logs & Notes (FR-TASK-04)'
         ];
       case 'LAB_MGR':
         return [
+          'Global Availability & Duty Calendar (FR-TASK-01)',
           'Create & Manage Duty Slots (FR-TASK-01)',
           'Oversee Student Shift Swaps (FR-PROXY-04)',
           'Modify User Roles (FR-AUTH-02)'
         ];
       case 'DEPT_MGR':
         return [
+          'Global Availability & Duty Calendar (FR-TASK-01)',
           'Final Financial Approval (FR-BILL-02)',
           'Administrative Role Management (FR-AUTH-03)',
           'Delete User Accounts & Access Controls'
@@ -124,21 +84,6 @@ export const UserProfileCard: React.FC = () => {
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Student Timetable Grid Section */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-        {loadingSchedule ? (
-          <div className="p-8 text-center text-xs text-slate-500">Loading academic schedule...</div>
-        ) : (
-          <ScheduleWeeklyGrid
-            courses={courses}
-            unavailableSlots={unavailableSlots}
-            onRefresh={fetchSchedule}
-            onDeleteSlot={handleDeleteSlot}
-            onDeleteCourse={handleDeleteCourse}
-          />
-        )}
       </div>
 
       {/* Grid */}

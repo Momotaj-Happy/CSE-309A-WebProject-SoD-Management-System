@@ -4,16 +4,22 @@ import { Navbar } from './components/Navbar';
 import { LoginForm } from './components/LoginForm';
 import { RegisterForm } from './components/RegisterForm';
 import { StudentDuties } from './components/StudentDuties';
+import { ShiftSwapFeed } from './components/ShiftSwapFeed';
 import { FacultyTaskAssignment } from './components/FacultyTaskAssignment';
+import { FacultyBillVerification } from './components/FacultyBillVerification';
+import { ManagerFinancialApproval } from './components/ManagerFinancialApproval';
+import { SwapAuditTable } from './components/SwapAuditTable';
 import { UserDirectory } from './components/UserDirectory';
 import { UserProfileCard } from './components/UserProfileCard';
 import { SchedulePage } from './pages/SchedulePage';
+import { StudentAvailabilityPage } from './pages/StudentAvailabilityPage';
+import { GlobalCalendarPage } from './pages/GlobalCalendarPage';
 import { BillingPage } from './pages/BillingPage';
 
 const MainApp: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [authView, setAuthView] = useState<'login' | 'register'>('login');
-  const [activeTab, setActiveTab] = useState<string>('schedule');
+  const [activeTab, setActiveTab] = useState<string>('student-duties');
 
   // Set default tab when user logs in or role changes
   useEffect(() => {
@@ -21,9 +27,9 @@ const MainApp: React.FC = () => {
       if (user.role === 'STUDENT') {
         setActiveTab('student-duties');
       } else if (user.role === 'FACULTY') {
-        setActiveTab('faculty-tasks');
+        setActiveTab('global-calendar');
       } else {
-        setActiveTab('directory');
+        setActiveTab('global-calendar');
       }
     }
   }, [user?.role]);
@@ -40,32 +46,38 @@ const MainApp: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {!isAuthenticated ? (
-          authView === 'login' ? (
-            <LoginForm onSwitchToRegister={() => setAuthView('register')} />
-          ) : (
-            <RegisterForm onSwitchToLogin={() => setAuthView('login')} />
-          )
+    <Navbar activeTab={activeTab} setActiveTab={setActiveTab}>
+      {!isAuthenticated ? (
+        authView === 'login' ? (
+          <LoginForm onSwitchToRegister={() => setAuthView('register')} />
         ) : (
-          <>
-            {activeTab === 'student-duties' && <StudentDuties />}
-            {activeTab === 'billing' && <BillingPage onBack={() => setActiveTab('student-duties')} />}
-            {activeTab === 'faculty-tasks' && <FacultyTaskAssignment />}
-            {activeTab === 'directory' && <UserDirectory />}
-            {activeTab === 'schedule' && (
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-                <SchedulePage />
-              </div>
-            )}
-            {activeTab === 'profile' && <UserProfileCard />}
-          </>
-        )}
-      </main>
-    </div>
+          <RegisterForm onSwitchToLogin={() => setAuthView('login')} />
+        )
+      ) : (
+        <>
+          {activeTab === 'student-duties' && <StudentDuties />}
+          {activeTab === 'student-availability' && user?.role === 'STUDENT' && (
+            <StudentAvailabilityPage />
+          )}
+          {activeTab === 'schedule' && user?.role === 'STUDENT' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <SchedulePage />
+            </div>
+          )}
+          {activeTab === 'shift-swaps' && <ShiftSwapFeed />}
+          {activeTab === 'billing' && <BillingPage onBack={() => setActiveTab('student-duties')} />}
+          {activeTab === 'global-calendar' && user?.role !== 'STUDENT' && (
+            <GlobalCalendarPage />
+          )}
+          {activeTab === 'faculty-tasks' && <FacultyTaskAssignment />}
+          {activeTab === 'bill-verification' && <FacultyBillVerification />}
+          {activeTab === 'directory' && <UserDirectory />}
+          {activeTab === 'financial-approvals' && <ManagerFinancialApproval />}
+          {activeTab === 'audit-log' && <SwapAuditTable />}
+          {activeTab === 'profile' && <UserProfileCard />}
+        </>
+      )}
+    </Navbar>
   );
 };
 

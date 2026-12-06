@@ -11,8 +11,15 @@ export function useScheduleParser() {
     setError(null);
     try {
       const res = await parseScheduleApi(rawText);
-      setCourses(res.courses);
+      const parsed = res.courses || [];
+      setCourses(parsed);
+      if (parsed.length === 0) {
+        setError(
+          'Format not recognized. Please copy the raw schedule table from the IRAS portal.'
+        );
+      }
     } catch (err: any) {
+      setCourses([]);
       setError(err.message || 'Error processing raw text');
     } finally {
       setLoading(false);

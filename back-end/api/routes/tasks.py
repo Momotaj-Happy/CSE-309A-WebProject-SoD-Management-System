@@ -1,6 +1,7 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from api.models.task import DutyTaskCreate, DutyTaskResponse, TaskStatusUpdate
+from api.models.task import DutyTaskCreate, DutyTaskResponse, TaskStatusUpdate, TaskStatus
+from api.models.user import UserRole
 from api.services.task_service import TaskService
 from api.services.auth_service import get_current_token_payload
 
@@ -57,6 +58,25 @@ def update_task_status(
     payload: dict = Depends(get_current_token_payload)
 ):
     """Updates status and completion log notes for a duty task."""
+    existing = TaskService.get_task_by_id(task_id)
+    if not existing:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+
+    if payload.get("role") == UserRole.STUDENT:
+        is_demo_student_task = (
+            existing.student_id == "mock-1" and payload.get("dept_id") == "SOD-2024-001"
+        )
+        if existing.student_id != payload.get("sub") and not is_demo_student_task:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Students can only update their own assigned tasks."
+            )
+        if update_in.status not in (TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Students can only update task status to IN_PROGRESS or COMPLETED."
+            )
+
     updated = TaskService.update_task_status(task_id, update_in.status, update_in.log_notes)
     if not updated:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")

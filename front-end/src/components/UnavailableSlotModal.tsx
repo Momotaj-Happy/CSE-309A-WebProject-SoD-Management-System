@@ -5,12 +5,21 @@ import { Ban, X } from 'lucide-react';
 interface UnavailableSlotModalProps {
   onClose: () => void;
   onSuccess: () => void;
+  initialDay?: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
 }
 
-export const UnavailableSlotModal: React.FC<UnavailableSlotModalProps> = ({ onClose, onSuccess }) => {
-  const [day, setDay] = useState('MON');
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('12:00');
+export const UnavailableSlotModal: React.FC<UnavailableSlotModalProps> = ({
+  onClose,
+  onSuccess,
+  initialDay = 'MON',
+  initialStartTime = '10:00',
+  initialEndTime = '12:00',
+}) => {
+  const [day, setDay] = useState(initialDay);
+  const [startTime, setStartTime] = useState(initialStartTime);
+  const [endTime, setEndTime] = useState(initialEndTime);
   const [note, setNote] = useState('Departmental Research / Study');
   const [submitting, setSubmitting] = useState(false);
 

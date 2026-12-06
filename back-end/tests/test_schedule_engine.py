@@ -55,6 +55,79 @@ CSE451	Software Engineering	2	BC6013	M:18:30-21:30	10 / 11	90.91 %	Z"""
     assert "CSE451" in course_ids
 
 
+def test_parse_iras_format_variants():
+    # 1. Condensed (no tabs/spaces between cells)
+    condensed = """CodeNameSecRoomTimeAttendance*Attendance %Grade
+CSE204Digital Logic Design1MK5006ST:11:20-12:5020 / 3066.67 %Z
+CSE204LLabwork based on CSE 2041CENLAB2S:13:00-14:3020 / 3066.67 %Z
+CSE309AWeb Programming6MK7006LAR:14:40-16:1016 / 2176.19 %Z"""
+    res = client.post("/api/v1/schedule/parse", json={"raw_text": condensed})
+    assert res.status_code == 200
+    courses = res.json()["courses"]
+    assert len(courses) == 3
+    assert courses[0] == {
+        "id": "CSE204",
+        "name": "Digital Logic Design",
+        "section": "1",
+        "room": "MK5006",
+        "days": "SUN, TUE",
+        "time": "11:20 - 12:50",
+    }
+    assert courses[1]["id"] == "CSE204L"
+    assert courses[1]["name"] == "Labwork based on CSE 204"
+    assert courses[2]["id"] == "CSE309A"
+    assert courses[2]["room"] == "MK7006L"
+    assert courses[2]["days"] == "SAT, THU"
+
+    # 2. Multi-line cells (one cell per line)
+    multiline = """Code
+Name
+Sec
+Room
+Time
+CSE204
+Digital Logic Design
+1
+MK5006
+ST:11:20-12:50
+20 / 30
+66.67 %
+Z
+CSE210
+Electronics I
+2
+BC6012
+MW:13:00-14:30"""
+    res_ml = client.post("/api/v1/schedule/parse", json={"raw_text": multiline})
+    assert res_ml.status_code == 200
+    ml_courses = res_ml.json()["courses"]
+    assert len(ml_courses) == 2
+    assert ml_courses[0]["id"] == "CSE204"
+    assert ml_courses[1]["id"] == "CSE210"
+    assert ml_courses[1]["days"] == "MON, WED"
+
+    # 3. Spaced course codes, hyphenated rooms, AM/PM times, header words in course title
+    varied = """1\tCSE 204\tInformation Security\t1\tMK-5006\tST: 11:20 AM - 12:50 PM
+2\tCSE 309A\tReal-Time Systems\t6\t3.0\tDMK-7006\tAR 1:00 PM - 2:30 PM"""
+    res_var = client.post("/api/v1/schedule/parse", json={"raw_text": varied})
+    assert res_var.status_code == 200
+    v_courses = res_var.json()["courses"]
+    assert len(v_courses) == 2
+    assert v_courses[0]["id"] == "CSE204"
+    assert v_courses[0]["name"] == "Information Security"
+    assert v_courses[0]["room"] == "MK-5006"
+    assert v_courses[0]["time"] == "11:20 - 12:50"
+    assert v_courses[1]["id"] == "CSE309A"
+    assert v_courses[1]["name"] == "Real-Time Systems"
+    assert v_courses[1]["room"] == "DMK-7006"
+    assert v_courses[1]["time"] == "13:00 - 14:30"
+
+    # 4. Unrecognized text yields empty list
+    res_bad = client.post("/api/v1/schedule/parse", json={"raw_text": "random text without schedule"})
+    assert res_bad.status_code == 200
+    assert res_bad.json()["courses"] == []
+
+
 def test_save_and_get_schedule():
     token = get_student_token()
     courses_payload = {

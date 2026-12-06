@@ -1,6 +1,6 @@
 from enum import Enum
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 class BillStatusEnum(str, Enum):
@@ -40,8 +40,25 @@ class MonthlyBillResponse(BaseModel):
 class BillSubmitPayload(BaseModel):
     month_year: str = Field("2026-07", description="Month and year, e.g. 2026-07")
     notes: Optional[str] = Field(None, description="Optional notes for faculty review")
+    hour_overrides: Optional[Dict[str, float]] = Field(
+        None, description="Optional student-edited hours keyed by task_id"
+    )
 
 
 class BillActionPayload(BaseModel):
     action: str = Field(..., description="Action: VERIFY, APPROVE, or REJECT")
     notes: Optional[str] = Field(None, description="Action feedback or signoff notes")
+
+
+class BillAuditEntry(BaseModel):
+    id: str
+    bill_id: str
+    student_id: str
+    student_name: str
+    month_year: str
+    action: str
+    performed_by: str
+    role: str
+    amount: float
+    notes: Optional[str] = None
+    timestamp: str

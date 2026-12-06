@@ -1,19 +1,89 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import type { UserRole } from '../types/user';
-import { LogOut, User as UserIcon, Building, Layers, Calendar, Clock, UserCheck, DollarSign } from 'lucide-react';
+import {
+  LogOut,
+  User as UserIcon,
+  Building,
+  Layers,
+  Calendar,
+  CalendarDays,
+  CalendarRange,
+  Clock,
+  UserCheck,
+  DollarSign,
+  ArrowLeftRight,
+  FileCheck2,
+  ShieldCheck,
+  Menu,
+  X,
+} from 'lucide-react';
+
+export interface NavItem {
+  id: string;
+  label: string;
+  section: 'Operations' | 'Finance & Audit' | 'Workspace';
+  icon: React.ComponentType<{ className?: string }>;
+}
 
 interface NavbarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  children?: React.ReactNode;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
-  const { user, logout, quickDemoLogin, isLoading } = useAuth();
+export function getNavItemsForRole(role?: UserRole): NavItem[] {
+  const items: NavItem[] = [];
 
-  const isStudent = user?.role === 'STUDENT';
-  const isFaculty = user?.role === 'FACULTY';
-  const isManager = user?.role === 'LAB_MGR' || user?.role === 'DEPT_MGR';
+  if (role === 'STUDENT') {
+    items.push(
+      { id: 'student-duties', label: 'My Duty Timetable', section: 'Operations', icon: Clock },
+      { id: 'student-availability', label: 'Weekly Availability', section: 'Operations', icon: CalendarDays },
+      { id: 'schedule', label: 'IRAS Parser', section: 'Operations', icon: Calendar },
+      { id: 'shift-swaps', label: 'Shift Swaps', section: 'Operations', icon: ArrowLeftRight },
+      { id: 'billing', label: 'Monthly Billing', section: 'Finance & Audit', icon: DollarSign }
+    );
+  }
+
+  if (role === 'FACULTY') {
+    items.push(
+      { id: 'global-calendar', label: 'Global Calendar', section: 'Operations', icon: CalendarRange },
+      { id: 'faculty-tasks', label: 'Assign Tasks', section: 'Operations', icon: UserCheck },
+      { id: 'bill-verification', label: 'Bill Verification', section: 'Finance & Audit', icon: FileCheck2 }
+    );
+  }
+
+  if (role === 'LAB_MGR' || role === 'DEPT_MGR') {
+    items.push(
+      { id: 'global-calendar', label: 'Global Calendar', section: 'Operations', icon: CalendarRange },
+      { id: 'faculty-tasks', label: 'Assign Tasks', section: 'Operations', icon: UserCheck },
+      { id: 'directory', label: 'User Directory', section: 'Operations', icon: Layers },
+      { id: 'financial-approvals', label: 'Financial Approvals', section: 'Finance & Audit', icon: DollarSign },
+      { id: 'audit-log', label: 'Swap Audit Log', section: 'Finance & Audit', icon: ShieldCheck }
+    );
+  }
+
+  items.push(
+    { id: 'profile', label: 'My Profile', section: 'Workspace', icon: UserIcon }
+  );
+
+  return items;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, children }) => {
+  const { user, logout, quickDemoLogin, isLoading } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = getNavItemsForRole(user?.role);
+  const currentNavItem = navItems.find((item) => item.id === activeTab);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const getRoleBadgeStyle = (role?: UserRole) => {
     switch (role) {
@@ -45,126 +115,186 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
     }
   };
 
+  const handleSelectTab = (tabId: string) => {
+    setActiveTab(tabId);
+    setMobileOpen(false);
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+                <Building className="w-4 h-4" />
+              </div>
+              <div>
+                <h1 className="font-bold text-sm text-slate-900 leading-tight">
+                  SoD Management System
+                </h1>
+                <p className="text-[11px] text-slate-500">Departmental Duty & Control</p>
+              </div>
+            </div>
+            <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+              Guest Access
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {children}
+        </main>
+      </div>
+    );
+  }
+
+  const sections: Array<NavItem['section']> = ['Operations', 'Finance & Audit', 'Workspace'];
+
+  const renderNavLinks = () => (
+    <nav aria-label="Primary Sidebar Navigation" className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
+      {sections.map((section) => {
+        const sectionItems = navItems.filter((item) => item.section === section);
+        if (sectionItems.length === 0) return null;
+
+        return (
+          <div key={section}>
+            <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              {section}
+            </div>
+            <div className="space-y-1">
+              {sectionItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleSelectTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-            <Building className="w-5 h-5" />
+    <div className="min-h-screen bg-slate-50 flex">
+      {/* Mobile Drawer Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Persistent Left Sidebar (Desktop) & Slide-Over Drawer (Mobile) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 ease-out lg:static lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+        }`}
+      >
+        {/* Sidebar Brand */}
+        <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between gap-2 flex-shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white flex-shrink-0">
+              <Building className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm text-slate-900 leading-tight truncate">
+                SoD Management
+              </h1>
+              <p className="text-[10px] text-slate-500 truncate">Departmental Duty & Control</p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-bold text-sm text-slate-900 leading-tight">
-              SoD Management System
-            </h1>
-            <p className="text-[11px] text-slate-500">Departmental Duty & Control</p>
-          </div>
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* Navigation Tabs (Role-Based) */}
-        {user && (
-          <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            {/* Student View: My Duties */}
-            {isStudent && (
-              <button
-                onClick={() => setActiveTab('student-duties')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'student-duties'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
-              >
-                <Clock className="w-3.5 h-3.5" />
-                My Duty Timetable
-              </button>
-            )}
+        {/* Navigation Links */}
+        {renderNavLinks()}
 
-            {/* Student Monthly Billing */}
-            {isStudent && (
-              <button
-                onClick={() => setActiveTab('billing')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'billing'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
+        {/* Sidebar Footer: User & Sign Out */}
+        <div className="p-3 border-t border-slate-200 bg-slate-50/70 space-y-2.5 flex-shrink-0">
+          <div className="flex items-center gap-2.5 px-2 py-1.5">
+            <div className="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
+              {user.full_name.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-slate-900 truncate">{user.full_name}</div>
+              <span
+                className={`inline-block text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${getRoleBadgeStyle(
+                  user.role
+                )} mt-0.5`}
               >
-                <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                Monthly Billing
-              </button>
-            )}
+                {getRoleLabel(user.role)}
+              </span>
+            </div>
+          </div>
 
-            {/* Faculty / Manager View: Assign Tasks */}
-            {(isFaculty || isManager) && (
-              <button
-                onClick={() => setActiveTab('faculty-tasks')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'faculty-tasks'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                Assign Tasks
-              </button>
-            )}
+          <button
+            onClick={logout}
+            className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-semibold transition-all cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
 
-            {/* Manager View Only: User Management Directory */}
-            {isManager && (
-              <button
-                onClick={() => setActiveTab('directory')}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'directory'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                User Directory
-              </button>
-            )}
-
-            {/* IRAS Parser (All Roles) */}
+      {/* Main Content Area with Compact Top Bar */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
-              onClick={() => setActiveTab('schedule')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'schedule'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
+              onClick={() => setMobileOpen(true)}
+              className="p-2 -ml-2 rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
+              aria-label="Open navigation menu"
             >
-              <Calendar className="w-3.5 h-3.5" />
-              IRAS Parser
+              <Menu className="w-5 h-5" />
             </button>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-sm font-bold text-slate-900 truncate">
+                {currentNavItem?.label || 'Dashboard'}
+              </span>
+              <span
+                className={`hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRoleBadgeStyle(
+                  user.role
+                )}`}
+              >
+                {getRoleLabel(user.role)}
+              </span>
+            </div>
+          </div>
 
-            {/* My Profile */}
-            <button
-              onClick={() => setActiveTab('profile')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === 'profile'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-            >
-              <UserIcon className="w-3.5 h-3.5" />
-              My Profile
-            </button>
-          </nav>
-        )}
-
-        {/* User Status & Demo Switcher */}
-        {user ? (
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-xl border border-slate-200">
+          {/* Demo Role Switcher & Quick Sign Out */}
+          <div className="flex items-center gap-2.5">
+            <div className="hidden md:flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-xl border border-slate-200">
               <span className="text-[11px] text-slate-500 font-medium px-1">Role:</span>
               {(['STUDENT', 'FACULTY', 'LAB_MGR', 'DEPT_MGR'] as UserRole[]).map((r) => (
                 <button
                   key={r}
                   disabled={isLoading}
                   onClick={() => quickDemoLogin(r)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-all ${
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold transition-all cursor-pointer ${
                     user.role === r
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
                       : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
                   }`}
                 >
@@ -173,32 +303,21 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
               ))}
             </div>
 
-            <div className="flex items-center gap-2.5 px-3 py-1 bg-slate-100 rounded-full border border-slate-200">
-              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-                {user.full_name.charAt(0).toUpperCase()}
-              </div>
-              <div className="hidden sm:flex flex-col">
-                <span className="text-xs font-semibold text-slate-900 leading-tight">{user.full_name}</span>
-                <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border ${getRoleBadgeStyle(user.role)} mt-0.5`}>
-                  {getRoleLabel(user.role)}
-                </span>
-              </div>
-            </div>
-
             <button
               onClick={logout}
-              className="p-2 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-all cursor-pointer"
+              className="p-2 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-all cursor-pointer lg:hidden"
               title="Sign Out"
+              aria-label="Sign Out"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
-        ) : (
-          <div className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-            Guest Access
-          </div>
-        )}
+        </header>
+
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {children}
+        </main>
       </div>
-    </header>
+    </div>
   );
 };
