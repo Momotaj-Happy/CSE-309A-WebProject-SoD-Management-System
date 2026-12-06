@@ -36,6 +36,24 @@ def test_create_task_success():
     assert data["status"] == "PENDING"
 
 def test_create_task_schedule_conflict():
+    student_headers = get_auth_headers("student@sod.edu")
+    client.post(
+        "/api/v1/schedule/save",
+        headers=student_headers,
+        json={
+            "courses": [
+                {
+                    "id": "PHY101",
+                    "name": "General Physics I",
+                    "section": "1",
+                    "room": "Lab201",
+                    "days": "MON,WED",
+                    "time": "09:00 - 11:00"
+                }
+            ]
+        },
+    )
+
     headers = get_auth_headers("faculty@sod.edu")
     # 'mock-1' has PHY101 lecture on MON (09:00 - 11:00)
     payload = {
